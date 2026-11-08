@@ -1,0 +1,15 @@
+# PixelCNN conditionné par le masque (sur les codes du VQ-VAE)
+seed: 42
+ch: 128
+n_blocks: 12
+kernel: 3
+use_mask: true    # ablation : false = sans masque en entrée
+lr: 3.0e-4
+batch_size: 32
+epochs: 60
+save_every: 5
+num_workers: 2
+tag: pixelcnn
+# échantillonnage (restore)
+temperature: 1.0  # ablation : 0.8 / 1.0 / 1.2
+top_k: 20
