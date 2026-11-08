@@ -1,0 +1,9 @@
+{
+  "name": "gan_lam10",
+  "params_G": 16662211,
+  "params_D": 2765633,
+  "vram_max_go": 2.24,
+  "duree_session_s": 471.7,
+  "meilleure_epoque": 27,
+  "meilleur_val_lpips": 0.3239132695727878
+}

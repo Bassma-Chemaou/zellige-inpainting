@@ -1,0 +1,9 @@
+{
+  "name": "gan_ms",
+  "params_G": 16662211,
+  "params_D": 2765633,
+  "vram_max_go": 2.33,
+  "duree_session_s": 1747.1,
+  "meilleure_epoque": 125,
+  "meilleur_val_lpips": 0.2778904702928331
+}

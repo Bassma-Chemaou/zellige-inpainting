@@ -1,0 +1,9 @@
+{
+  "name": "gan_court_10",
+  "params_G": 16662211,
+  "params_D": 2765633,
+  "vram_max_go": 1.78,
+  "duree_session_s": 261.3,
+  "meilleure_epoque": 20,
+  "meilleur_val_lpips": 0.3151344408591588
+}

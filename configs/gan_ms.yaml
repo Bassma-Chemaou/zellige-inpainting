@@ -1,0 +1,23 @@
+name: gan_ms
+seed: 42
+size: 128
+noise: true
+lam: 100.0
+lr_g: 0.0002
+lr_d: 0.0002
+real_label: 1.0
+batch: 16
+epochs: 150
+save_every: 5
+num_workers: 2
+resume: true
+train_ratios:
+- 0.1
+- 0.2
+- 0.4
+val_ratios:
+- 0.1
+- 0.2
+- 0.4
+ms_weight: 50.0
+ms_tau: 0.1
