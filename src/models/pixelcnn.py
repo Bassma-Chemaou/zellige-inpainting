@@ -80,16 +80,23 @@ class PixelCNN(nn.Module):
         self.blocks = nn.ModuleList([GatedBlock(ch, ch, k) for _ in range(n_blocks)])
         self.head = nn.Sequential(nn.ReLU(), nn.Conv2d(ch, ch, 1), nn.ReLU(), nn.Conv2d(ch, K, 1))
 
-    def forward(self, codes, cond_codes, mask):
-        """codes, cond_codes : (B,h,w) long ; mask : (B,h,w) bool (True = manquant).
-        Retourne les logits (B,K,h,w)."""
+    def context(self, cond_codes, mask):
+        """Features du flux de contexte (constantes pendant l'échantillonnage)."""
         if not self.use_mask:  # ablation : pas de masque en entrée
             mask = torch.zeros_like(mask)
-        c = self.ctx(cond_codes, mask)
+        return self.ctx(cond_codes, mask)
+
+    def decode(self, codes, c):
+        """Flux causal à partir de features de contexte déjà calculées. Retourne (B,K,h,w)."""
         x = self.first(self.emb(codes).permute(0, 3, 1, 2))
         for blk in self.blocks:
             x = blk(x, c)
         return self.head(x)
+
+    def forward(self, codes, cond_codes, mask):
+        """codes, cond_codes : (B,h,w) long ; mask : (B,h,w) bool (True = manquant).
+        Retourne les logits (B,K,h,w)."""
+        return self.decode(codes, self.context(cond_codes, mask))
 
 
 def masked_ce(logits, target, mask):
@@ -147,8 +154,10 @@ class VQRestorer:
 
         h, w = mc.shape[1:]
         positions = mc[0].nonzero().tolist()                             # ordre ligne par ligne
+        c = self.pcnn.context(cond, mcb)                                 # calculé une seule fois
         for i, j in positions:
-            logits = self.pcnn(codes, cond, mcb)[:, :, i, j] / self.temperature
+            # flux causal : seules les lignes 0..i comptent pour la case (i, j) -> on tronque (même résultat, ~2x plus rapide)
+            logits = self.pcnn.decode(codes[:, :i + 1], c[:, :, :i + 1])[:, :, i, j] / self.temperature
             logits = _top_k_filter(logits, self.top_k)
             gumbel = torch.stack([
                 -torch.log(-torch.log(torch.rand(self.pcnn.K, generator=g, device=self.device).clamp(1e-10, 1 - 1e-10)))

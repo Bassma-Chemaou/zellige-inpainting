@@ -98,6 +98,30 @@ def test_restore_batch_matches_single_and_other_size():
     assert out.shape == big.shape and (out[bmask == 0] == big[bmask == 0]).all()
 
 
+def test_fast_sampling_equals_full_forward():
+    """L'échantillonnage accéléré (contexte précalculé + lignes tronquées) == boucle naïve."""
+    import torch.nn.functional as F
+    vq, pc = small_models()
+    r = VQRestorer(vq, pc, device="cpu", top_k=8, temperature=1.0)
+    img, mask = _img_mask()
+    fast = r.restore(img, mask, seed=3)
+
+    x = torch.from_numpy(img).float().permute(2, 0, 1)[None] / 127.5 - 1
+    m = torch.from_numpy(mask).float()[None, None]
+    dam = vq.encode_codes(x * (1 - m)); mc = F.max_pool2d(m, 4)[:, 0] > 0
+    codes = dam.clone(); g = torch.Generator(); g.manual_seed(3)
+    from src.models.pixelcnn import _top_k_filter
+    with torch.no_grad():
+        for i, j in mc[0].nonzero().tolist():
+            lg = _top_k_filter(pc(codes, dam, mc)[:, :, i, j], 8)
+            gum = -torch.log(-torch.log(torch.rand(pc.K, generator=g).clamp(1e-10, 1 - 1e-10)))
+            codes[:, i, j] = (lg + gum).argmax(-1)
+        dec = vq.decode_codes(codes)
+    o = ((dec[0].permute(1, 2, 0).numpy() + 1) * 127.5).round().clip(0, 255).astype(np.uint8)
+    slow = np.where((mask > 0)[..., None], o, img)
+    assert np.abs(fast.astype(int) - slow.astype(int)).max() <= 2
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):
