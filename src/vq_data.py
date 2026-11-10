@@ -123,3 +123,44 @@ class ImageDataset:
         import torch
         im = augment(self.imgs[i], np.random.default_rng()) if self.aug else self.imgs[i]
         return (torch.from_numpy(im.astype(np.float32) / 127.5 - 1).permute(2, 0, 1),)
+
+
+def ensure_data(backup_dir=None, size=128, splits=("train", "val", "test")):
+    """Prépare les images EXACTEMENT comme l'équipe (src/data/datasets.py : RGB, INTER_AREA, cache .npy).
+
+    1. restaure data/processed/*.npy depuis une sauvegarde (Drive) si elle existe ;
+    2. sinon télécharge le jeu Kaggle (data/download_zellige.py) et construit le cache ;
+    3. sauvegarde le cache sur Drive pour les prochaines sessions Colab.
+    Retourne un tableau uint8 (N, size, size, 3) par split, dans l'ordre des CSV (= ordre des masques fixes).
+    """
+    import shutil
+    import subprocess
+
+    import pandas as pd
+    from src.data import datasets as D
+
+    os.makedirs(D.CACHE, exist_ok=True)
+    name = lambda sp: f"{sp}_{size}.npy"
+    for sp in splits:                                           # 1) restauration depuis Drive
+        dst = os.path.join(D.CACHE, name(sp))
+        src = os.path.join(backup_dir, "processed", name(sp)) if backup_dir else None
+        if not os.path.exists(dst) and src and os.path.exists(src):
+            shutil.copy(src, dst); print("Cache restauré depuis la sauvegarde :", name(sp))
+    missing = [sp for sp in splits if not os.path.exists(os.path.join(D.CACHE, name(sp)))]
+    if missing:                                                 # 2) téléchargement + cache
+        first = pd.read_csv(f"data/splits/{missing[0]}.csv").fichier.iloc[0]
+        if not os.path.exists(os.path.join(D.RAW, first)):
+            print("Téléchargement du jeu Kaggle (data/download_zellige.py)...")
+            r = subprocess.run(["python", "data/download_zellige.py"], capture_output=True, text=True)
+            print((r.stdout + r.stderr)[-1500:])
+            if not os.path.exists(os.path.join(D.RAW, first)):
+                raise FileNotFoundError(
+                    f"{first} introuvable dans {D.RAW} : le téléchargement Kaggle a échoué "
+                    "(voir le message ci-dessus). Alternative : copier data/processed/*.npy depuis un coéquipier.")
+        for sp in missing:
+            print("Construction du cache :", D.build_cache(sp, size))
+    if backup_dir:                                              # 3) sauvegarde sur Drive
+        os.makedirs(os.path.join(backup_dir, "processed"), exist_ok=True)
+        for sp in splits:
+            shutil.copy(os.path.join(D.CACHE, name(sp)), os.path.join(backup_dir, "processed", name(sp)))
+    return tuple(D.load_images(sp, size) for sp in splits)
