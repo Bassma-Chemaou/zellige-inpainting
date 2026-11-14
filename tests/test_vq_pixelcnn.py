@@ -122,6 +122,33 @@ def test_fast_sampling_equals_full_forward():
     assert np.abs(fast.astype(int) - slow.astype(int)).max() <= 2
 
 
+def test_make_restore_from_checkpoints(tmp_path=None):
+    import tempfile, os
+    from src.models.pixelcnn import make_restore
+    d = tempfile.mkdtemp()
+    cv = dict(K=32, D=16, hidden=32, n_res=1, beta=0.25, ema=True)
+    cp = dict(K=32, ch=32, n_blocks=2, k=3, use_mask=True)
+    vq, pc = VQVAE(**cv), PixelCNN(**cp)
+    torch.save({"config": cv, "model": vq.state_dict()}, os.path.join(d, "vq.pt"))
+    torch.save({"config": cp, "model": pc.state_dict()}, os.path.join(d, "pc.pt"))
+    fn = make_restore(os.path.join(d, "vq.pt"), os.path.join(d, "pc.pt"), device="cpu")
+    img, mask = _img_mask()
+    out = fn(img, mask, 1)
+    assert out.shape == img.shape and (out[mask == 0] == img[mask == 0]).all()
+
+
+def test_reset_dead_codes_is_selective():
+    """Régression : avec un usage réaliste (inégal), on ne doit réinitialiser que les codes vraiment morts."""
+    from src.models.vqvae import VectorQuantizer
+    torch.manual_seed(0)
+    vq = VectorQuantizer(K=512, D=8, ema=True)
+    usage = torch.exp(1.2 * torch.randn(512))            # usage très inégal (log-normal)
+    vq.cluster_size.copy_(usage / usage.mean() * 64)     # moyenne : 64 vecteurs par code
+    vq.cluster_size[:5] = 0.0                            # 5 codes réellement morts
+    n = vq.reset_dead_codes(torch.randn(4, 8, 8, 8))
+    assert 5 <= n <= 30, f"{n} codes réinitialisés (attendu : les 5 morts + très peu d'autres)"
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

@@ -72,11 +72,15 @@ class VectorQuantizer(nn.Module):
             self.cluster_size.data.fill_(1.0)
 
     @torch.no_grad()
-    def reset_dead_codes(self, z_batch, min_usage=1e-3):
-        """Réinitialise les codes quasi inutilisés avec des sorties de l'encodeur."""
+    def reset_dead_codes(self, z_batch, min_frac=0.01):
+        """Réinitialise les codes quasi inutilisés avec des sorties de l'encodeur.
+
+        Un code est « mort » si son usage moyen (EMA) est inférieur à `min_frac` x l'usage moyen d'un code.
+        (Version précédente : seuil relatif à la somme des usages, donc ~50 % des codes réinitialisés
+        à chaque passage -> entraînement instable. Corrigé.)"""
         if not self.ema:
             return 0
-        dead = (self.cluster_size < min_usage * self.cluster_size.sum()).nonzero().flatten()
+        dead = (self.cluster_size < min_frac * self.cluster_size.mean()).nonzero().flatten()
         if len(dead) == 0:
             return 0
         zf = z_batch.permute(0, 2, 3, 1).reshape(-1, self.D)
