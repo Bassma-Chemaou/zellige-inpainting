@@ -3,7 +3,6 @@ import numpy as np
 import torch
 import matplotlib
 
-matplotlib.use("Agg") if not hasattr(matplotlib, "_called_from_notebook") else None
 import matplotlib.pyplot as plt
 
 from .train_vqvae import psnr_t

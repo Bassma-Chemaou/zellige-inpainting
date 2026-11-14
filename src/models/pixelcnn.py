@@ -203,3 +203,8 @@ def restore(img, mask, seed=0):
     """Interface commune de l'équipe : restore(img, mask, seed) -> uint8 (H,W,3)."""
     assert _DEFAULT is not None, "Appelle load_restorer(...) ou set_default_restorer(...) d'abord."
     return _DEFAULT.restore(img, mask, seed)
+
+
+def make_restore(vq_ckpt, pcnn_ckpt, device=None, **kw):
+    """Même interface que unet_gan.make_restore (démo Gradio) : renvoie restore(img, mask, seed)."""
+    return load_restorer(vq_ckpt, pcnn_ckpt, device=device, **kw).restore

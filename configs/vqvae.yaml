@@ -9,8 +9,8 @@ ema: true         # mise à jour du codebook par moyenne mobile (anti-effondreme
 recon: l1         # l1 ou l2
 lr: 2.0e-4
 batch_size: 32
-epochs: 60
-reset_until: 30   # réinit. des codes morts pendant les N premières époques
+epochs: 300
+reset_until: 300  # réinit. des codes morts pendant les N premières époques
 reset_every: 100  # ... toutes les 100 itérations
 save_every: 5
 num_workers: 2

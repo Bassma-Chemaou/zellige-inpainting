@@ -6,7 +6,7 @@ kernel: 3
 use_mask: true    # ablation : false = sans masque en entrée
 lr: 3.0e-4
 batch_size: 32
-epochs: 60
+epochs: 100
 save_every: 5
 num_workers: 2
 tag: pixelcnn
