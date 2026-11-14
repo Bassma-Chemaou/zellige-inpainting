@@ -125,6 +125,19 @@ class ImageDataset:
         return (torch.from_numpy(im.astype(np.float32) / 127.5 - 1).permute(2, 0, 1),)
 
 
+def _find_in_kaggle_input(first, base="/kaggle/input"):
+    """Cherche dans /kaggle/input le dossier racine tel que racine/first existe (jeu ajouté en « Input »)."""
+    if not os.path.isdir(base):
+        return None
+    first_n = first.replace("\\", "/")
+    for dirpath, _, files in os.walk(base):
+        if os.path.basename(first_n) in files:
+            full = os.path.join(dirpath, os.path.basename(first_n)).replace("\\", "/")
+            if full.endswith(first_n):
+                return full[: -len(first_n)]
+    return None
+
+
 def ensure_data(backup_dir=None, size=128, splits=("train", "val", "test")):
     """Prépare les images EXACTEMENT comme l'équipe (src/data/datasets.py : RGB, INTER_AREA, cache .npy).
 
@@ -149,6 +162,11 @@ def ensure_data(backup_dir=None, size=128, splits=("train", "val", "test")):
     missing = [sp for sp in splits if not os.path.exists(os.path.join(D.CACHE, name(sp)))]
     if missing:                                                 # 2) téléchargement + cache
         first = pd.read_csv(f"data/splits/{missing[0]}.csv").fichier.iloc[0]
+        if not os.path.exists(os.path.join(D.RAW, first)):
+            root = _find_in_kaggle_input(first)             # jeu déjà attaché au notebook Kaggle ?
+            if root:
+                print("Jeu trouvé dans les données d'entrée Kaggle :", root)
+                D.RAW = root                                 # build_cache lira directement depuis là
         if not os.path.exists(os.path.join(D.RAW, first)):
             print("Téléchargement du jeu Kaggle (data/download_zellige.py)...")
             r = subprocess.run(["python", "data/download_zellige.py"], capture_output=True, text=True)
