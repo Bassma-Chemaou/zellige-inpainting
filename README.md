@@ -41,7 +41,7 @@ Complétion de la zone manquante en deux temps : un VQ-VAE encode l'image en gri
 
 **Relancer** : exécuter le notebook tout-en-un sur Kaggle (GPU, Internet activé, secret `GITHUB_TOKEN`). Tests rapides sans GPU : `python tests/test_vq_pixelcnn.py` et `python tests/test_eval_vqvae.py`.
 
-**Checkpoints** (hors Git, `vqvae_best.pt` 5 Mo et `pixelcnn_best.pt` 40 Mo) : [[LIEN DRIVE À AJOUTER]]. À placer dans `checkpoints/vqvae_K512/`.
+**Checkpoints** (hors Git, `vqvae_best.pt` 5 Mo et `pixelcnn_best.pt` 40 Mo) : https://drive.google.com/drive/folders/1Ik2mkZardI_Nmfv5VcwhnlCIMa3iZr5r?usp=sharing. À placer dans `checkpoints/vqvae_K512/`.
 
 **Résultats** (230 images de test × 9 masques × 4 graines ; masque 20 %, zone masquée) : LPIPS 0,402 (GAN : 0,290 ; Telea : 0,582), diversité 0,275 (GAN + diversité : 0,040), best-of-4 0,345, mais PSNR masqué 9,10 dB (Telea : 11,64). Environ 768 ms par proposition (lot de 4) contre 5 à 6 ms pour le GAN. VRAM d'inférence : 0,10 Go isolée, au plus 0,72 Go dans l'évaluation ; entraînement : 0,40 Go (VQ-VAE) et 1,34 Go (PixelCNN). Détails et limites : `docs/model_card.md`.
 
