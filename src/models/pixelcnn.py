@@ -45,8 +45,9 @@ class GatedBlock(nn.Module):
         self.cond = nn.Conv2d(cond_ch, 2 * ch, 1)
         self.out = nn.Conv2d(ch, ch, 1)
 
-    def forward(self, x, c):
-        a, b = (self.conv(x) + self.cond(c)).chunk(2, dim=1)
+    def forward(self, x, c, cp=None):
+        """cp : projection du contexte déjà calculée (self.cond(c)), pour ne pas la refaire à chaque pas."""
+        a, b = (self.conv(x) + (self.cond(c) if cp is None else cp)).chunk(2, dim=1)
         return x + self.out(torch.tanh(a) * torch.sigmoid(b))
 
 
@@ -86,11 +87,20 @@ class PixelCNN(nn.Module):
             mask = torch.zeros_like(mask)
         return self.ctx(cond_codes, mask)
 
-    def decode(self, codes, c):
+    @property
+    def receptive_rows(self):
+        """Nombre de lignes situées au-dessus d'une case dont dépend sa prédiction (flux causal)."""
+        return self.first.kernel_size[0] // 2 + sum(b.conv.kernel_size[0] // 2 for b in self.blocks)
+
+    def project(self, c):
+        """Projections du contexte pour chaque bloc (constantes pendant l'échantillonnage)."""
+        return [b.cond(c) for b in self.blocks]
+
+    def decode(self, codes, c, cp=None):
         """Flux causal à partir de features de contexte déjà calculées. Retourne (B,K,h,w)."""
         x = self.first(self.emb(codes).permute(0, 3, 1, 2))
-        for blk in self.blocks:
-            x = blk(x, c)
+        for i, blk in enumerate(self.blocks):
+            x = blk(x, c, None if cp is None else cp[i])
         return self.head(x)
 
     def forward(self, codes, cond_codes, mask):
@@ -122,11 +132,12 @@ class VQRestorer:
     Convention du projet : img uint8 (H,W,3) RGB ; mask (H,W), 1 = manquant.
     """
 
-    def __init__(self, vqvae, pixelcnn, device=None, temperature=1.0, top_k=20, size=128):
+    def __init__(self, vqvae, pixelcnn, device=None, temperature=1.0, top_k=20, size=128, use_amp=True):
         self.device = torch.device(device or ("cuda" if torch.cuda.is_available() else "cpu"))
         self.vq = vqvae.to(self.device).eval()
         self.pcnn = pixelcnn.to(self.device).eval()
         self.temperature, self.top_k, self.size = temperature, top_k, size
+        self.use_amp = use_amp and self.device.type == "cuda"      # fp16 sur GPU : échantillonnage plus rapide
         self.down = getattr(vqvae, "down", 4)
 
     @torch.no_grad()
@@ -155,9 +166,14 @@ class VQRestorer:
         h, w = mc.shape[1:]
         positions = mc[0].nonzero().tolist()                             # ordre ligne par ligne
         c = self.pcnn.context(cond, mcb)                                 # calculé une seule fois
+        cp = self.pcnn.project(c)                                        # idem pour chaque bloc
+        R = self.pcnn.receptive_rows
         for i, j in positions:
-            # flux causal : seules les lignes 0..i comptent pour la case (i, j) -> on tronque (même résultat, ~2x plus rapide)
-            logits = self.pcnn.decode(codes[:, :i + 1], c[:, :, :i + 1])[:, :, i, j] / self.temperature
+            # flux causal : la case (i, j) ne dépend que des R lignes au-dessus et de la sienne -> on ne calcule que cette fenêtre
+            lo = max(0, i - R)
+            with torch.autocast("cuda", dtype=torch.float16, enabled=self.use_amp):
+                lg = self.pcnn.decode(codes[:, lo:i + 1], None, [t[:, :, lo:i + 1] for t in cp])[:, :, i - lo, j]
+            logits = lg.float() / self.temperature
             logits = _top_k_filter(logits, self.top_k)
             gumbel = torch.stack([
                 -torch.log(-torch.log(torch.rand(self.pcnn.K, generator=g, device=self.device).clamp(1e-10, 1 - 1e-10)))
