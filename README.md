@@ -25,3 +25,29 @@ Détails : `results/tables/`, figures : `results/figures/`. Fiche modèle et ét
 
 ## Checkpoints et données lourdes
 Lien à compléter (Drive ou Hugging Face Hub) : ...
+
+
+## Méthode VQ-VAE + PixelCNN
+
+Complétion de la zone manquante en deux temps : un VQ-VAE encode l'image en grille de 32 × 32 codes, un PixelCNN conditionné par le masque tire les codes manquants (4 propositions par graines différentes).
+
+| Étape | Notebook / fichier |
+|---|---|
+| VQ-VAE | `notebooks/04_vqvae.ipynb`, `src/models/vqvae.py`, `configs/vqvae.yaml` |
+| PixelCNN + `restore(img, mask, seed)` | `notebooks/05_pixelcnn_prior.ipynb`, `src/models/pixelcnn.py`, `configs/pixelcnn.yaml` |
+| Évaluation et ablations | `notebooks/06_evaluation_vqvae.ipynb`, `src/eval_vqvae.py`, `results/tables/vqvae_pixelcnn.csv` |
+| Tout en un (Kaggle) | `notebooks/kaggle_pipeline_vqvae_pixelcnn.ipynb` |
+| Tableaux finaux (sans GPU) | `python3 src/make_tables.py` |
+
+**Relancer** : exécuter le notebook tout-en-un sur Kaggle (GPU, Internet activé, secret `GITHUB_TOKEN`). Tests rapides sans GPU : `python tests/test_vq_pixelcnn.py` et `python tests/test_eval_vqvae.py`.
+
+**Checkpoints** (hors Git, `vqvae_best.pt` 5 Mo et `pixelcnn_best.pt` 40 Mo) : [[LIEN DRIVE À AJOUTER]]. À placer dans `checkpoints/vqvae_K512/`.
+
+**Résultats** (230 images de test × 9 masques × 4 graines ; masque 20 %, zone masquée) : LPIPS 0,402 (GAN : 0,290 ; Telea : 0,582), diversité 0,275 (GAN + diversité : 0,040), best-of-4 0,345, mais PSNR masqué 9,10 dB (Telea : 11,64). Environ 768 ms par proposition (lot de 4) contre 5 à 6 ms pour le GAN. VRAM d'inférence : 0,10 Go isolée, au plus 0,72 Go dans l'évaluation ; entraînement : 0,40 Go (VQ-VAE) et 1,34 Go (PixelCNN). Détails et limites : `docs/model_card.md`.
+
+**Interface commune** :
+```python
+from src.models.pixelcnn import load_restorer
+restore = load_restorer("checkpoints/vqvae_K512/vqvae_best.pt", "checkpoints/vqvae_K512/pixelcnn_best.pt").restore
+out = restore(img, mask, seed=0)   # img uint8 (H, W, 3), mask 1 = manquant
+```

@@ -9,7 +9,6 @@ import os
 
 import numpy as np
 import pandas as pd
-import torch
 
 SEEDS = (0, 1, 2, 3)          # 4 propositions (graines 0 à 3, comme la démo)
 METHODE = "VQ-VAE + PixelCNN"
@@ -20,6 +19,7 @@ METHODE = "VQ-VAE + PixelCNN"
 # ----------------------------------------------------------------------------
 def load_restorer_from_dir(ckpt_dir, K=512, tag="pixelcnn", device=None, **kw):
     """Charge CKPT_DIR/vqvae_K{K}/vqvae_best.pt et CKPT_DIR/vqvae_K{K}/{tag}_best.pt."""
+    import torch
     from .models.pixelcnn import PixelCNN, VQRestorer
     from .models.vqvae import VQVAE
     dev = torch.device(device or ("cuda" if torch.cuda.is_available() else "cpu"))
@@ -33,6 +33,7 @@ def load_restorer_from_dir(ckpt_dir, K=512, tag="pixelcnn", device=None, **kw):
 
 def measure_inference_vram(restorer, img, mask, seeds=SEEDS):
     """VRAM max (Go) pour restaurer une image (modèles inclus). 0.0 sur CPU."""
+    import torch
     if restorer.device.type != "cuda":
         return 0.0
     torch.cuda.synchronize(); torch.cuda.empty_cache(); torch.cuda.reset_peak_memory_stats()
@@ -52,6 +53,7 @@ def cached_restore(restorer, seeds=SEEDS):
 
     def _sync():
         if restorer.device.type == "cuda":
+            import torch
             torch.cuda.synchronize()
 
     def restore(img, mask, seed):
