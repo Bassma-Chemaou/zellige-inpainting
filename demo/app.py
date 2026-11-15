@@ -9,11 +9,14 @@ os.chdir(ROOT)
 
 import src.baselines as B
 import src.models.unet_gan as U
+from src.models.pixelcnn import make_restore as make_vq_restore
 
 SIZE = 128
 CKPTS = {"GAN (sans diversité)": "checkpoints/gan_mix/best.pth",
          "GAN + diversité": "checkpoints/gan_ms/best.pth"}
 CLASSIQUES = {"Telea": B.restore_telea, "Navier-Stokes": B.restore_ns}
+VQ_NAME = "VQ-VAE + PixelCNN"
+VQ_CKPT = ("checkpoints/vqvae_K512/vqvae_best.pt", "checkpoints/vqvae_K512/pixelcnn_best.pt")
 # Pour ajouter VQ-VAE + PixelCNN : une entree de plus ici, avec une fonction restore(img, mask, seed)
 _cache = {}
 
@@ -21,6 +24,10 @@ _cache = {}
 def get_restore(name):
     if name in CLASSIQUES:
         return CLASSIQUES[name]
+    if name == VQ_NAME:
+        if name not in _cache:
+            _cache[name] = make_vq_restore(*VQ_CKPT)
+        return _cache[name]
     if name not in _cache:
         _cache[name] = U.make_restore(CKPTS[name])
     return _cache[name]
@@ -76,7 +83,7 @@ def _restaurer(fn, img, mask, seed):
 def propose(editor_value, method, comparer):
     img, mask = _prepare(editor_value)
     fn = get_restore(method)
-    seeds = [0, 1, 2, 3] if method in CKPTS else [0]
+    seeds = [0, 1, 2, 3] if (method in CKPTS or method == VQ_NAME) else [0]
     t0 = time.time()
     sorties = [(_restaurer(fn, img, mask, s), f"{method} : proposition {i + 1} (restauration générée)")
                for i, s in enumerate(seeds)]
@@ -95,7 +102,7 @@ def build_ui():
                     "Charge une image, peins en rouge la zone à reconstruire, choisis la méthode. "
                     "Les résultats sont des **restaurations générées**, pas des reconstitutions historiques.")
         ed = gr.ImageEditor(type="numpy", brush=gr.Brush(colors=["#ff0000"]), label="Image et zone à reconstruire")
-        meth = gr.Radio(["Telea", "Navier-Stokes", "GAN (sans diversité)", "GAN + diversité"],
+        meth = gr.Radio(["Telea", "Navier-Stokes", "GAN (sans diversité)", "GAN + diversité", "VQ-VAE + PixelCNN"],
                         value="GAN + diversité", label="Méthode")
         cmp_ = gr.Checkbox(value=True, label="Ajouter la comparaison avec Telea")
         out = gr.Gallery(columns=4, label="Propositions (générées)")
