@@ -124,6 +124,36 @@ def tableau_B(df, label=METHODE):
     return pd.DataFrame([out])
 
 
+def team_comparison(df, tables_dir="results/tables", ratio=0.2, own_label=METHODE):
+    """Compare ta méthode aux CSV de l'équipe SUR LES MÊMES IMAGES que `df` (utile si tu as évalué un sous-ensemble).
+
+    Lit tous les CSV du dossier (baseline, GAN...) qui ont les colonnes du format commun, ne garde que les images
+    présentes dans `df`, puis retourne (tableau A au masque `ratio`, tableau B par taille de masque).
+    """
+    import glob
+    need = {"methode", "masque_ratio", "forme", "image", "psnr", "ssim", "lpips",
+            "psnr_masque", "ssim_masque", "lpips_masque", "temps_s", "vram_go"}
+    images = set(df.image.unique())
+    parts = {}
+    for f in sorted(glob.glob(os.path.join(tables_dir, "*.csv"))):
+        try:
+            d = pd.read_csv(f)
+        except Exception:
+            continue
+        if not need.issubset(d.columns):
+            continue
+        d = d[d.image.isin(images)]
+        for m, g in d.groupby("methode"):
+            if m != own_label and len(g):
+                parts.setdefault(m, []).append(g)
+    methods = {m: pd.concat(gs, ignore_index=True) for m, gs in parts.items()}
+    methods[own_label] = df
+    A = pd.concat([tableau_A(d, m, ratio).assign(**{"N images": d.image.nunique()}) for m, d in methods.items()],
+                  ignore_index=True)
+    B = pd.concat([tableau_B(d, m) for m, d in methods.items()], ignore_index=True)
+    return A, B
+
+
 def diversite_par_taille(df):
     return df.groupby("masque_ratio")["div_lpips_masque"].mean().round(3)
 

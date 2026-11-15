@@ -56,6 +56,28 @@ def test_run_eval_and_tables():
     assert len(best_worst_cases(df, files, masks, ratio=0.2, k=1)) == 2
 
 
+def test_team_comparison_uses_same_images_only(tmp_path=None):
+    import tempfile
+    from src.eval_vqvae import team_comparison
+    d = tempfile.mkdtemp()
+    rows = []
+    for k in range(10):                              # CSV d'équipe : 10 images
+        for forme in ("square", "center"):
+            for r in (0.1, 0.2):
+                rows.append(dict(methode="Telea", masque_ratio=r, forme=forme, image=f"img_{k}.jpg", psnr=20., ssim=.8,
+                                 lpips=.2, temps_s=.001, vram_go=0., psnr_masque=11., ssim_masque=.2,
+                                 lpips_masque=0.58 if k < 4 else 9.0))     # les images 4..9 ne doivent pas compter
+    pd.DataFrame(rows).to_csv(d + "/baseline.csv", index=False)
+    mine = pd.DataFrame([dict(methode="VQ-VAE + PixelCNN", masque_ratio=r, forme=f, image=f"img_{k}.jpg", psnr=18., ssim=.8,
+                              lpips=.2, temps_s=.7, vram_go=.5, psnr_masque=10.8, ssim_masque=.15, lpips_masque=.46,
+                              best4_lpips_masque=.41, div_lpips_masque=.3)
+                         for k in range(4) for f in ("square", "center") for r in (0.1, 0.2)])
+    A, B = team_comparison(mine, tables_dir=d)
+    tel = A[A["Méthode"] == "Telea"].iloc[0]
+    assert abs(tel["LPIPS masq."] - 0.58) < 1e-6 and tel["N images"] == 4
+    assert list(A["Méthode"]) == ["Telea", "VQ-VAE + PixelCNN"] and len(B) == 2
+
+
 def test_cached_restore_batches_once():
     torch.manual_seed(0)
     vq = VQVAE(K=32, D=16, hidden=32, n_res=1).eval(); pc = PixelCNN(K=32, ch=32, n_blocks=2).eval()
@@ -75,3 +97,4 @@ def test_cached_restore_batches_once():
 if __name__ == "__main__":
     test_run_eval_and_tables(); print("OK  test_run_eval_and_tables")
     test_cached_restore_batches_once(); print("OK  test_cached_restore_batches_once")
+    test_team_comparison_uses_same_images_only(); print("OK  test_team_comparison_uses_same_images_only")
