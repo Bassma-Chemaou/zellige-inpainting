@@ -1,0 +1,16 @@
+# VQ-VAE — images 128x128 -> grille de codes 32x32
+seed: 42
+K: 512            # taille du codebook (ablation : 256 / 512 / 1024)
+D: 64             # dimension des codes
+hidden: 128
+n_res: 2
+beta: 0.25
+ema: true         # mise à jour du codebook par moyenne mobile (anti-effondrement)
+recon: l1         # l1 ou l2
+lr: 2.0e-4
+batch_size: 32
+epochs: 500
+reset_until: 300  # réinit. des codes morts pendant les N premières époques
+reset_every: 100  # ... toutes les 100 itérations
+save_every: 5
+num_workers: 2
