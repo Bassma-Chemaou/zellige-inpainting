@@ -8,8 +8,8 @@ VQ-VAE + PixelCNN.
 EMSI Rabat, filière IA & Data Science, 5e année, module « IA générative et vision » (Pr. Mohammed El Hassouni).
 Réalisé par CHEMAOU EL FIHRI Bassma, YASSINE Chaymae et SABIR Malak (5IASD G3).
 
-- Rapport final : [`report/rapport.pdf`](report/rapport.pdf) (source LaTeX : `report/rapport.tex`)
-- Présentation de la soutenance : [`report/presentation.pptx`](report/presentation.pptx)
+- Rapport final : [`report/Projet_GenIaVis_ChemaouElFihri_Bassma_Yassine_Chaymae_Sabir_Malak.pdf`](report/Projet_GenIaVis_ChemaouElFihri_Bassma_Yassine_Chaymae_Sabir_Malak.pdf) (source LaTeX : `report/rapport.tex`)
+- Présentation de la soutenance : [`report/Presentation_Projet1_Inpainting_Zellige.pptx`](report/Presentation_Projet1_Inpainting_Zellige.pptx) (version PDF : [`report/Presentation_Projet1_Inpainting_Zellige.pdf`](report/Presentation_Projet1_Inpainting_Zellige.pdf))
 - Vidéo de la démo : [`demo/demo.mp4`](demo/demo.mp4)
 
 ## Résultats principaux (230 images de test, masque de 20 %, mesures sur la zone masquée)
