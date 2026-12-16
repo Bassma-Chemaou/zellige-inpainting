@@ -34,7 +34,7 @@ Présenter une sortie comme l'original ; l'utiliser comme preuve ou dans une pub
 sans mention explicite et validation par un spécialiste. Date : 2026-11-08.
 
 
-## VQ-VAE + PixelCNN (méthode de Malak)
+## VQ-VAE + PixelCNN
 
 ### Ce que fait le modèle
 Une image de zellige abîmée (128 × 128, zone masquée) est encodée en une grille de 32 × 32 codes visuels (VQ-VAE). Un PixelCNN tire les codes de la zone masquée un par un, en tenant compte du masque et du contexte connu. Le VQ-VAE décode ensuite la grille, et les pixels connus sont recollés sur le résultat. Quatre graines différentes donnent quatre propositions différentes : `restore(img, mask, seed)`.
