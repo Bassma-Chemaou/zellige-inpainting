@@ -1,53 +1,125 @@
-# Projet 1 : restauration du patrimoine par inpainting
+# Projet : restauration du patrimoine par inpainting
 
-Zelliges abîmés artificiellement, complétés par trois familles de méthodes : baseline (moyenne, Telea, Navier-Stokes),
-GAN (U-Net + PatchGAN) et VQ-VAE + PixelCNN (équipe). Mêmes images, mêmes masques fixes et mêmes graines pour tous.
+Compléter automatiquement la zone manquante d'une image de zellige marocain, et proposer **plusieurs complétions
+cohérentes**. Trois familles de méthodes sont comparées sur les mêmes images, les mêmes masques fixes et les mêmes
+graines : méthodes classiques (moyenne, Telea, Navier-Stokes), GAN d'inpainting (U-Net + PatchGAN) et
+VQ-VAE + PixelCNN.
 
-## Lancer
-1. `pip install -r requirements.txt`
-2. `python data/download_zellige.py` puis les notebooks dans l'ordre `notebooks/01` à `07`.
-3. Démo : `python demo/app.py` (checkpoints requis, lien de téléchargement ci-dessous).
+EMSI Rabat, filière IA & Data Science, 5e année, module « IA générative et vision » (Pr. Mohammed El Hassouni).
+Réalisé par CHEMAOU EL FIHRI Bassma, YASSINE Chaymae et SABIR Malak (5IASD G3).
+
+- Rapport final : [`report/rapport.pdf`](report/rapport.pdf) (source LaTeX : `report/rapport.tex`)
+- Présentation de la soutenance : [`report/presentation.pptx`](report/presentation.pptx)
+- Vidéo de la démo : [`demo/demo.mp4`](demo/demo.mp4)
+
+## Résultats principaux (230 images de test, masque de 20 %, mesures sur la zone masquée)
+
+| Méthode | LPIPS masqué (bas = mieux) | PSNR masqué (dB) | SSIM masqué | Best-of-4 (LPIPS) | Diversité | Temps / proposition | VRAM d'inférence |
+|---|---|---|---|---|---|---|---|
+| Moyenne | 0,590 ± 0,008 | **11,96** | 0,160 | – | – | 1 ms (CPU) | – |
+| Telea | 0,582 ± 0,010 | 11,64 | 0,189 | – | – | 3 ms (CPU) | – |
+| Navier-Stokes | 0,580 ± 0,010 | 11,65 | 0,188 | – | – | 4 ms (CPU) | – |
+| GAN | 0,290 ± 0,005 | 11,35 | **0,236** | 0,289 | 0,001 | 5 ms | 0,56 Go |
+| GAN + diversité | **0,281 ± 0,005** | 11,19 | 0,234 | **0,268** | 0,040 | 6 ms | ≤ 0,89 Go |
+| VQ-VAE + PixelCNN | 0,402 ± 0,006 | 9,10 | 0,124 | 0,345 | **0,275** | 768 ms (lot de 4) | ≤ 0,72 Go |
+
+**Effet de la taille du masque** (PSNR masqué / LPIPS masqué) :
+
+| Méthode | 10 % | 20 % | 40 % |
+|---|---|---|---|
+| Moyenne | 11,99 / 0,489 | 11,96 / 0,590 | 11,91 / 0,651 |
+| Telea | 11,91 / 0,459 | 11,64 / 0,582 | 11,47 / 0,646 |
+| Navier-Stokes | 11,93 / 0,460 | 11,65 / 0,580 | 11,48 / 0,639 |
+| GAN | 11,64 / 0,221 | 11,35 / 0,290 | 11,11 / 0,354 |
+| GAN + diversité | 11,45 / 0,217 | 11,19 / 0,281 | 10,93 / 0,353 |
+| VQ-VAE + PixelCNN | 9,36 / 0,309 | 9,10 / 0,402 | 8,88 / 0,456 |
+
+En bref : les GAN donnent les complétions perceptuellement les plus proches et les plus rapides, mais des propositions
+presque identiques ; VQ-VAE + PixelCNN est la seule méthode dont les 4 propositions diffèrent nettement (diversité
+environ 7 fois plus grande), au prix d'une fidélité moindre et d'un temps environ 150 fois plus long. Le PSNR favorise
+le flou (la moyenne unie a le meilleur PSNR) : les chiffres se lisent toujours avec les exemples visuels de
+`results/figures/`. Tableaux complets : `results/tables/comparaison_methodes_A.csv` et `comparaison_methodes_B.csv`.
+
+## Installation
+
+```bash
+git clone https://github.com/Bassma-Chemaou/zellige-inpainting.git
+cd zellige-inpainting
+pip install -r requirements.txt
+python data/download_zellige.py          # télécharge Moroccan Zellige (kagglehub) dans data/raw/
+```
+
+Tout s'exécute sur Google Colab ou Kaggle avec un GPU ; la VRAM maximale mesurée est de 2,33 Go (limite du sujet : 12 Go).
+
+## Relancer les expériences
+
+| Étape | Notebook | Code et paramètres |
+|---|---|---|
+| Données, nettoyage, découpage, masques | `notebooks/01_donnees_masques.ipynb` | `src/data/`, `data/splits/`, `data/masks/` |
+| Méthodes classiques et métriques | `notebooks/02_baseline_telea_ns.ipynb` | `src/baselines.py`, `src/metrics.py`, `src/evaluate.py` |
+| GAN d'inpainting | `notebooks/03_gan_inpainting.ipynb` | `src/models/unet_gan.py`, `src/train_gan.py`, `configs/gan*.yaml` |
+| VQ-VAE | `notebooks/04_vqvae.ipynb` | `src/models/vqvae.py`, `src/train_vqvae.py`, `configs/vqvae.yaml` |
+| PixelCNN et `restore` | `notebooks/05_pixelcnn_prior.ipynb` | `src/models/pixelcnn.py`, `src/train_pixelcnn.py`, `configs/pixelcnn.yaml` |
+| Évaluation et ablations VQ-VAE + PixelCNN | `notebooks/06_evaluation_vqvae.ipynb` | `src/eval_vqvae.py` |
+| Tout en un (Kaggle) | `notebooks/kaggle_pipeline_vqvae_pixelcnn.ipynb` | GPU, Internet activé, secret `GITHUB_TOKEN` |
+| Tableaux finaux, sans GPU | – | `python src/make_tables.py` |
+
+Tests rapides, sans GPU : `python tests/test_vq_pixelcnn.py` et `python tests/test_eval_vqvae.py`.
+
+## Démo
+
+```bash
+python demo/app.py
+```
+
+Charger un zellige, peindre en rouge la zone à reconstruire, choisir la méthode (Telea, Navier-Stokes, GAN,
+GAN + diversité, VQ-VAE + PixelCNN), puis cliquer sur « Proposer des complétions » : 4 propositions (graines 0 à 3),
+avec le temps de calcul et, en option, la comparaison avec Telea. Chaque sortie porte la mention
+« RESTAURATION GENEREE ». Vidéo de secours : `demo/demo.mp4`.
+
+## Checkpoints et données lourdes (hors Git)
+
+| Fichier | Taille | Emplacement attendu | Lien |
+|---|---|---|---|
+| `vqvae_best.pt`, `pixelcnn_best.pt` | 5 Mo, 40 Mo | `checkpoints/vqvae_K512/` | [Google Drive](https://drive.google.com/drive/folders/1Ik2mkZardI_Nmfv5VcwhnlCIMa3iZr5r?usp=sharing) |
+| `best.pth` (GAN, GAN + diversité) | – | `checkpoints/gan_mix/`, `checkpoints/gan_ms/` | LIEN_CHECKPOINTS_GAN |
+
+Les images brutes (`data/raw/`) ne sont pas redistribuées : elles se téléchargent avec `data/download_zellige.py`.
 
 ## Interfaces communes
-- `src/data/masks.py : make_mask(h, w, ratio, kind, rng)` ; masques fixes dans `data/masks/`.
+
+- `src/data/masks.py : make_mask(h, w, ratio, kind, rng)` ; masques fixes de validation et de test dans `data/masks/`.
 - `src/metrics.py : scores(pred, gt)` et `scores_masked(pred, gt, mask)`.
-- `restore(img, mask, seed)` -> uint8 (H, W, 3) ; `src/evaluate.py : evaluate_method(...)` produit le CSV de résultats.
+- `restore(img, mask, seed)` renvoie une image `uint8` de forme `(H, W, 3)`, pixels connus conservés ;
+  `src/evaluate.py : evaluate_method(...)` produit le CSV de résultats.
 
-## Résultats (test, masque 20 %)
-methode   PSNR  SSIM  LPIPS  PSNR_masque  SSIM_masque  LPIPS_masque  LPIPS_masque_sem  Best_of_4_LPIPS_masque  Diversite  Temps_s  VRAM_Go
-moyenne 18.974 0.804  0.224       11.962        0.160         0.590             0.008                     NaN        NaN    0.001    0.000
-  telea 18.652 0.817  0.218       11.640        0.189         0.582             0.010                     NaN        NaN    0.003    0.000
-     ns 18.666 0.817  0.216       11.654        0.188         0.580             0.010                     NaN        NaN    0.004    0.000
-    gan 18.358 0.826  0.106       11.346        0.236         0.290             0.005                   0.288      0.001    0.005    0.564
- gan_ms 18.206 0.826  0.104       11.194        0.234         0.281             0.005                   0.268      0.040    0.006    0.891
-
-Détails : `results/tables/`, figures : `results/figures/`. Fiche modèle et éthique : `docs/`.
-
-## Checkpoints et données lourdes
-Lien à compléter (Drive ou Hugging Face Hub) : ...
-
-
-## Méthode VQ-VAE + PixelCNN
-
-Complétion de la zone manquante en deux temps : un VQ-VAE encode l'image en grille de 32 × 32 codes, un PixelCNN conditionné par le masque tire les codes manquants (4 propositions par graines différentes).
-
-| Étape | Notebook / fichier |
-|---|---|
-| VQ-VAE | `notebooks/04_vqvae.ipynb`, `src/models/vqvae.py`, `configs/vqvae.yaml` |
-| PixelCNN + `restore(img, mask, seed)` | `notebooks/05_pixelcnn_prior.ipynb`, `src/models/pixelcnn.py`, `configs/pixelcnn.yaml` |
-| Évaluation et ablations | `notebooks/06_evaluation_vqvae.ipynb`, `src/eval_vqvae.py`, `results/tables/vqvae_pixelcnn.csv` |
-| Tout en un (Kaggle) | `notebooks/kaggle_pipeline_vqvae_pixelcnn.ipynb` |
-| Tableaux finaux (sans GPU) | `python3 src/make_tables.py` |
-
-**Relancer** : exécuter le notebook tout-en-un sur Kaggle (GPU, Internet activé, secret `GITHUB_TOKEN`). Tests rapides sans GPU : `python tests/test_vq_pixelcnn.py` et `python tests/test_eval_vqvae.py`.
-
-**Checkpoints** (hors Git, `vqvae_best.pt` 5 Mo et `pixelcnn_best.pt` 40 Mo) : https://drive.google.com/drive/folders/1Ik2mkZardI_Nmfv5VcwhnlCIMa3iZr5r?usp=sharing. À placer dans `checkpoints/vqvae_K512/`.
-
-**Résultats** (230 images de test × 9 masques × 4 graines ; masque 20 %, zone masquée) : LPIPS 0,402 (GAN : 0,290 ; Telea : 0,582), diversité 0,275 (GAN + diversité : 0,040), best-of-4 0,345, mais PSNR masqué 9,10 dB (Telea : 11,64). Environ 768 ms par proposition (lot de 4) contre 5 à 6 ms pour le GAN. VRAM d'inférence : 0,10 Go isolée, au plus 0,72 Go dans l'évaluation ; entraînement : 0,40 Go (VQ-VAE) et 1,34 Go (PixelCNN). Détails et limites : `docs/model_card.md`.
-
-**Interface commune** :
 ```python
 from src.models.pixelcnn import load_restorer
 restore = load_restorer("checkpoints/vqvae_K512/vqvae_best.pt", "checkpoints/vqvae_K512/pixelcnn_best.pt").restore
-out = restore(img, mask, seed=0)   # img uint8 (H, W, 3), mask 1 = manquant
+out = restore(img, mask, seed=0)   # img uint8 (H, W, 3), mask : 1 = manquant
 ```
+
+## Organisation du dépôt
+
+```
+README.md      présentation, installation, lancement, résultats
+notebooks/     notebooks numérotés : données, baseline, GAN, VQ-VAE, PixelCNN, évaluation
+src/           code réutilisable (données, modèles, entraînement, métriques, évaluation)
+configs/       paramètres des expériences (YAML)
+data/          script de téléchargement, fiche des données, licences, splits, masques fixes
+results/       figures et tableaux générés
+demo/          application Gradio et vidéo de secours
+report/        rapport final (PDF et LaTeX) et présentation
+docs/          licences, fiche du modèle, réflexion éthique
+tests/         tests rapides sans GPU
+```
+
+## Données, licences et éthique
+
+Jeu Moroccan Zellige (Kaggle, Anass Iguedmi, licence DbCL v1.0) : 1 500 images retenues après nettoyage, découpage
+70 / 15 / 15 par groupe de motifs pour éviter toute fuite (`data/DATA_CARD.md`, `data/licences.csv`). Certaines
+images portent un filigrane de banque d'images : usage strictement académique.
+
+Une restauration générée est une **hypothèse plausible, pas une reconstitution historique**. Elle ne doit jamais être
+présentée comme l'original ni servir de preuve ou de publication patrimoniale sans validation par un spécialiste.
+Voir `docs/ethique.md`, `docs/model_card.md` et `docs/LICENCES.md`.
