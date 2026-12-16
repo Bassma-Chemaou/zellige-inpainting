@@ -9,3 +9,11 @@ __pycache__/
 *.pt
 checkpoints/
 .DS_Store
+
+# Gradio (fichiers créés par share=True)
+.gradio/
+# Fichiers intermédiaires LaTeX
+report/*.aux
+report/*.log
+report/*.toc
+report/*.out
